@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mon suivi du diabète - Jeu</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #f5f7fb;
+      color: #222;
+    }
+
+    /* ÉCRAN D’INTRO PLEIN ÉCRAN VISUEL */
+    #intro-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #FFFFFF; /* Blanc comme un fond blanc */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #intro-screen video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain; /* montre toute la vidéo sans la couper */
+      background: black;
+    }
+
+    #intro-screen button {
+      position: absolute;
+      bottom: 2rem;
+      padding: 0.6rem 1.2rem;
+    }
+
+    .btn {
+      border-radius: 999px;
+      border: none;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease, box-shadow 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0f9ddf, #0fbf7b);
+      color: white;
+      box-shadow: 0 2px 8px rgba(15, 116, 222, 0.35);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(15, 116, 222, 0.4);
+    }
+
+    /* APP / JEU */
+    .app {
+      min-height: 100vh;
+      display: none; /* sera mis à flex au clic sur "Lancer l’activité" */
+      flex-direction: column;
+    }
+
+    header {
+      padding: 0.75rem 1.5rem;
+      background: linear-gradient(135deg, #0f9ddf, #0fbf7b);
+      color: white;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 1.2rem;
+      margin: 0;
+    }
+
+    header .subtitle {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    main.layout {
+      display: flex;
+      flex: 1;
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    /* Plateau (carte de base) */
+    .board {
+      flex: 2;
+      background: white;
+      border-radius: 1rem;
+      padding: 1rem 1.25rem 1.5rem;
+      box-shadow: 0 4px 16px rgba(15, 28, 58, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .board-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .board-header h2 {
+      font-size: 1rem;
+      margin: 0;
+    }
+
+    .board-header p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: #4b5563;
+    }
+
+    .board-header .objectifs {
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+
+    .board-header .usage {
+      font-size: 0.76rem;
+      color: #4b5563;
+      background: #eef2ff;
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.15rem;
+    }
+
+    .board-header .usage span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .legend {
+      font-size: 0.75rem;
+      color: #666;
+      text-align: right;
+    }
+
+    .calendar {
+      margin-top: 0.5rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-auto-rows: 120px;
+      gap: 0.5rem;
+    }
+
+    .month-cell {
+      background: #f8fafc;
+      border-radius: 0.75rem;
+      border: 1px dashed #cbd5f5;
+      padding: 0.4rem;
+      display: flex;
+      flex-direction: column;
+      font-size: 0.8rem;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      position: relative;
+    }
+
+    .month-cell::before {
+      content: attr(data-month-name);
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 0.25rem;
+    }
+
+    .month-cell.drop-target {
+      background: #e0f7ff;
+      border-color: #0f9ddf;
+      transform: translateY(-1px);
+    }
+
+    .month-content {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+
+    .token {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      border-radius: 999px;
+      margin: 0.1rem;
+      background: #0f9ddf10;
+      border: 1px solid #0f9ddf55;
+      color: #0f4c81;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .token:hover {
+      background: #0f9ddf18;
+      border-color: #0f9ddf99;
+    }
+
+    .token-hint {
+      font-size: 0.65rem;
+      color: #94a3b8;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .palette,
+    .feedback,
+    .video-block {
+      background: white;
+      border-radius: 1rem;
+      padding: 0.75rem 0.9rem;
+      box-shadow: 0 4px 16px rgba(15, 28, 58, 0.08);
+    }
+
+    .palette-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.4rem;
+    }
+
+    .palette-header h3 {
+      margin: 0;
+      font-size: 0.9rem;
+    }
+
+    .palette-header span {
+      font-size: 0.7rem;
+      color: #6b7280;
+    }
+
+    .exam-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .exam-card {
+      flex: 1 1 47%;
+      min-width: 120px;
+      background: #f8fafc;
+      border-radius: 0.7rem;
+      padding: 0.35rem 0.4rem;
+      border: 1px solid #e2e8f0;
+      cursor: grab;
+      font-size: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.1s ease;
+    }
+
+    .exam-card:active {
+      cursor: grabbing;
+      transform: scale(0.98);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.15);
+    }
+
+    .exam-title {
+      font-weight: 600;
+      color: #0f4c81;
+    }
+
+    .exam-sub {
+      font-size: 0.7rem;
+      color: #6b7280;
+    }
+
+    .exam-freq {
+      font-size: 0.65rem;
+      color: #64748b;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.5rem;
+    }
+
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #374151;
+      flex: 1;
+    }
+
+    .btn-secondary:hover {
+      background: #d1d5db;
+    }
+
+    /* Feedback halo */
+    .feedback {
+      position: relative;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+      border: 1px solid transparent;
+    }
+
+    .feedback h3 {
+      margin: 0;
+      margin-bottom: 0.3rem;
+      font-size: 0.9rem;
+    }
+
+    .feedback-status {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+
+    .feedback-body {
+      font-size: 0.75rem;
+      color: #4b5563;
+    }
+
+    .feedback-list {
+      margin-top: 0.4rem;
+      font-size: 0.7rem;
+      color: #4b5563;
+      max-height: 150px;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+
+    .feedback-list ul {
+      margin: 0;
+      padding-left: 1.1rem;
+    }
+
+    .feedback.neutral {
+      box-shadow: 0 0 0 0 rgba(148, 163, 184, 0.6);
+      border-color: #e5e7eb;
+    }
+
+    .feedback.good {
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.4);
+      border-color: #22c55e;
+    }
+
+    .feedback.medium {
+      box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.4);
+      border-color: #eab308;
+    }
+
+    .feedback.bad {
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.4);
+      border-color: #ef4444;
+    }
+
+    .feedback-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.1rem 0.35rem;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      background: #f3f4f6;
+      color: #4b5563;
+      margin-left: 0.2rem;
+    }
+
+    .feedback-tag span.dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: currentColor;
+    }
+
+    .video-block h3 {
+      margin: 0;
+      margin-bottom: 0.3rem;
+      font-size: 0.85rem;
+    }
+
+    .video-placeholder {
+      margin-top: 0.25rem;
+      border-radius: 0.75rem;
+      border: 1px dashed #cbd5f5;
+      padding: 0.5rem;
+      font-size: 0.7rem;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 80px;
+      text-align: center;
+    }
+
+    .video-placeholder strong {
+      display: block;
+      margin-bottom: 0.15rem;
+      color: #0f4c81;
+    }
+
+    @media (max-width: 900px) {
+      main.layout {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ÉCRAN D’INTRO PLEIN ÉCRAN AVEC LA VIDÉO -->
+<div id="intro-screen">
+  <video id="intro-video" playsinline>
+    <source src="intro-coordiab.mp4" type="video/mp4" />
+    Votre navigateur ne supporte pas la vidéo HTML5.
+  </video>
+  <button class="btn btn-primary" id="start-activity-btn">
+    Lancer l’activité
+  </button>
+</div>
+
+<!-- APPLICATION / JEU -->
+<div class="app" id="game-app">
+  <header>
+    <div>
+      <h1>Mon suivi du diabète</h1>
+      <div class="subtitle">Organiser mon année de suivi &amp; mes examens recommandés</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- PLATEAU / CARTE DE BASE -->
+    <section class="board">
+      <div class="board-header">
+        <h2>Carte de jeu : Mon année de suivi</h2>
+        <p>
+          Objectif : placer dans l’année les différents examens de suivi du diabète
+          (HbA1c, yeux, pieds, reins, tension, etc.) pour vérifier si ton suivi est
+          complet.
+        </p>
+        <p class="objectifs">
+          À la fin du jeu, tu devras être capable de repérer les examens recommandés,
+          comprendre à quoi ils servent et à quelle fréquence ils sont généralement proposés.
+        </p>
+        <p class="usage">
+          <span>💻 <strong>Sur ordinateur :</strong> fais glisser les vignettes d’examens vers les mois.</span>
+          <span>📱 <strong>Sur mobile :</strong> maintiens le doigt sur une vignette puis dépose-la sur le mois.</span>
+        </p>
+        <div class="legend">
+          💡 Clique sur un jeton déjà posé dans un mois pour le retirer.
+        </div>
+      </div>
+
+      <div class="calendar" id="calendar">
+        <!-- 12 mois -->
+        <div class="month-cell" data-month="1" data-month-name="Janvier"></div>
+        <div class="month-cell" data-month="2" data-month-name="Février"></div>
+        <div class="month-cell" data-month="3" data-month-name="Mars"></div>
+        <div class="month-cell" data-month="4" data-month-name="Avril"></div>
+        <div class="month-cell" data-month="5" data-month-name="Mai"></div>
+        <div class="month-cell" data-month="6" data-month-name="Juin"></div>
+        <div class="month-cell" data-month="7" data-month-name="Juillet"></div>
+        <div class="month-cell" data-month="8" data-month-name="Août"></div>
+        <div class="month-cell" data-month="9" data-month-name="Septembre"></div>
+        <div class="month-cell" data-month="10" data-month-name="Octobre"></div>
+        <div class="month-cell" data-month="11" data-month-name="Novembre"></div>
+        <div class="month-cell" data-month="12" data-month-name="Décembre"></div>
+      </div>
+    </section>
+
+    <!-- BARRE LATÉRALE -->
+    <aside class="sidebar">
+      <!-- Palette d'examens -->
+      <section class="palette">
+        <div class="palette-header">
+          <h3>Examens à planifier</h3>
+          <span>Glisser / déposer sur les mois</span>
+        </div>
+        <div class="exam-list">
+          <div class="exam-card" draggable="true" data-exam-id="hba1c">
+            <div class="exam-title">HbA1c</div>
+            <div class="exam-sub">Suivi glycémique (3 mois)</div>
+            <div class="exam-freq">Recommandé : 2 à 4 fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="eyes">
+            <div class="exam-title">Examen des yeux</div>
+            <div class="exam-sub">Fond d’œil / rétinographie</div>
+            <div class="exam-freq">Recommandé : 1 fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="feet">
+            <div class="exam-title">Examen des pieds</div>
+            <div class="exam-sub">Prévention des plaies</div>
+            <div class="exam-freq">Recommandé : 1 fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="blood">
+            <div class="exam-title">Bilan sanguin</div>
+            <div class="exam-sub">Rein, cholestérol, etc.</div>
+            <div class="exam-freq">Recommandé : 1 à 2 fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="bp">
+            <div class="exam-title">Tension artérielle</div>
+            <div class="exam-sub">Prévention cardio-vasculaire</div>
+            <div class="exam-freq">Recommandé : plusieurs fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="weight">
+            <div class="exam-title">Poids / IMC</div>
+            <div class="exam-sub">Équilibre et suivi</div>
+            <div class="exam-freq">Recommandé : plusieurs fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="teeth">
+            <div class="exam-title">Bilan dentaire</div>
+            <div class="exam-sub">Gencives, infections</div>
+            <div class="exam-freq">Recommandé : 1 fois / an</div>
+          </div>
+
+          <div class="exam-card" draggable="true" data-exam-id="etp">
+            <div class="exam-title">Séance ETP</div>
+            <div class="exam-sub">Atelier / entretien</div>
+            <div class="exam-freq">Recommandé : selon le projet</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn btn-primary" id="validate-btn" style="flex:1;">
+            ✔️ Valider mon suivi
+          </button>
+          <button class="btn btn-secondary" id="reset-btn">
+            Réinitialiser
+          </button>
+        </div>
+      </section>
+
+      <!-- Feedback -->
+      <section class="feedback neutral" id="feedback-box">
+        <div class="feedback-status" id="feedback-status">En attente</div>
+        <h3>Analyse du suivi</h3>
+        <div class="feedback-body" id="feedback-main">
+          Glisse les examens dans l’année, puis clique sur <strong>“Valider mon suivi”</strong>.
+        </div>
+        <div class="feedback-list" id="feedback-details">
+          <!-- Liste détaillée par examen remplie en JS -->
+        </div>
+      </section>
+
+      <!-- Bloc vidéo pédagogique future -->
+      <section class="video-block">
+        <h3>Vidéo pédagogique (complément)</h3>
+        <div class="video-placeholder">
+          <div>
+            <strong>Zone prévue pour une autre vidéo</strong>
+            Par exemple un zoom sur un thème précis : yeux, pieds, rein, activité physique…
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+  // --- ÉCRAN D’INTRO : bascule vers le jeu ---
+  const introScreen = document.getElementById('intro-screen');
+  const introVideo = document.getElementById('intro-video');
+  const startActivityBtn = document.getElementById('start-activity-btn');
+  const gameApp = document.getElementById('game-app');
+
+  window.addEventListener('load', () => {
+    if (introVideo) {
+      introVideo.muted = true;              // important pour l’autoplay
+      const playPromise = introVideo.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Si l’autoplay est bloqué, l’utilisateur peut cliquer sur la vidéo ou sur play.
+        });
+      }
+    }
+  });
+
+  if (startActivityBtn) {
+    startActivityBtn.addEventListener('click', () => {
+      if (introScreen) introScreen.style.display = 'none';
+      if (gameApp) gameApp.style.display = 'flex';
+      if (introVideo) introVideo.pause();
+    });
+  }
+
+  // --- Données des examens & règles simplifiées ---
+  const EXAMS = {
+    hba1c: {
+      id: 'hba1c',
+      label: 'HbA1c',
+      short: 'HbA1c',
+      minPerYear: 2,
+      maxPerYear: 4,
+      info: "Mesure la glycémie moyenne sur 3 mois. Permet d’ajuster le traitement."
+    },
+    eyes: {
+      id: 'eyes',
+      label: 'Examen des yeux',
+      short: 'Yeux',
+      minPerYear: 1,
+      maxPerYear: 1,
+      info: "Dépiste la rétinopathie diabétique pour protéger la vision."
+    },
+    feet: {
+      id: 'feet',
+      label: 'Examen des pieds',
+      short: 'Pieds',
+      minPerYear: 1,
+      maxPerYear: 2,
+      info: "Prévention des plaies et des complications aux pieds."
+    },
+    blood: {
+      id: 'blood',
+      label: 'Bilan sanguin',
+      short: 'Bilan',
+      minPerYear: 1,
+      maxPerYear: 2,
+      info: "Surveille le rein, les lipides, d’autres paramètres importants."
+    },
+    bp: {
+      id: 'bp',
+      label: 'Tension artérielle',
+      short: 'TA',
+      minPerYear: 2,
+      maxPerYear: 12,
+      info: "Surveille le risque cardio-vasculaire."
+    },
+    weight: {
+      id: 'weight',
+      label: 'Poids / IMC',
+      short: 'Poids',
+      minPerYear: 2,
+      maxPerYear: 12,
+      info: "Suit l’équilibre pondéral et l’effet de l’activité physique / alimentation."
+    },
+    teeth: {
+      id: 'teeth',
+      label: 'Bilan dentaire',
+      short: 'Dents',
+      minPerYear: 1,
+      maxPerYear: 2,
+      info: "Repère les infections dentaires qui peuvent déséquilibrer le diabète."
+    },
+    etp: {
+      id: 'etp',
+      label: 'Séance ETP',
+      short: 'ETP',
+      minPerYear: 1,
+      maxPerYear: 6,
+      info: "Travail sur les compétences d’auto-soins et d’adaptation."
+    }
+  };
+
+  let dragExamId = null;
+
+  const calendarEl = document.getElementById('calendar');
+  const monthCells = Array.from(document.querySelectorAll('.month-cell'));
+  const examCards = Array.from(document.querySelectorAll('.exam-card'));
+  const feedbackBox = document.getElementById('feedback-box');
+  const feedbackStatus = document.getElementById('feedback-status');
+  const feedbackMain = document.getElementById('feedback-main');
+  const feedbackDetails = document.getElementById('feedback-details');
+  const validateBtn = document.getElementById('validate-btn');
+  const resetBtn = document.getElementById('reset-btn');
+
+  // --- Drag & drop : cartes d'examens vers les mois ---
+  examCards.forEach(card => {
+    card.addEventListener('dragstart', (e) => {
+      dragExamId = card.dataset.examId;
+      e.dataTransfer.setData('text/plain', dragExamId);
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+
+    card.addEventListener('dragend', () => {
+      dragExamId = null;
+    });
+  });
+
+  monthCells.forEach(cell => {
+    cell.addEventListener('dragover', (e) => {
+      if (!dragExamId) return;
+      e.preventDefault();
+      cell.classList.add('drop-target');
+      e.dataTransfer.dropEffect = 'copy';
+    });
+
+    cell.addEventListener('dragleave', () => {
+      cell.classList.remove('drop-target');
+    });
+
+    cell.addEventListener('drop', (e) => {
+      e.preventDefault();
+      cell.classList.remove('drop-target');
+
+      const examId = e.dataTransfer.getData('text/plain') || dragExamId;
+      if (!examId || !EXAMS[examId]) return;
+
+      addTokenToCell(cell, examId);
+    });
+
+    const content = document.createElement('div');
+    content.className = 'month-content';
+    cell.appendChild(content);
+
+    const hint = document.createElement('div');
+    hint.className = 'token-hint';
+    hint.textContent = 'Dépose ici les examens.';
+    content.appendChild(hint);
+  });
+
+  function addTokenToCell(cell, examId) {
+    const exam = EXAMS[examId];
+    if (!exam) return;
+
+    const content = cell.querySelector('.month-content');
+    if (!content) return;
+
+    const hint = content.querySelector('.token-hint');
+    if (hint) hint.remove();
+
+    const token = document.createElement('div');
+    token.className = 'token';
+    token.dataset.examId = examId;
+    token.innerHTML = `<span>${exam.short}</span>`;
+    token.title = exam.label + ' – cliquer pour supprimer';
+
+    token.addEventListener('click', () => {
+      token.remove();
+      if (!content.querySelector('.token')) {
+        const newHint = document.createElement('div');
+        newHint.className = 'token-hint';
+        newHint.textContent = 'Dépose ici les examens.';
+        content.appendChild(newHint);
+      }
+    });
+
+    content.appendChild(token);
+  }
+
+  // --- Fonction de validation ---
+  validateBtn.addEventListener('click', () => {
+    const counts = countTokensByExam();
+    const analysis = analyseCounts(counts);
+    updateFeedback(analysis);
+  });
+
+  // --- Réinitialisation du plateau ---
+  resetBtn.addEventListener('click', () => {
+    monthCells.forEach(cell => {
+      const content = cell.querySelector('.month-content');
+      if (!content) return;
+      content.innerHTML = '';
+      const hint = document.createElement('div');
+      hint.className = 'token-hint';
+      hint.textContent = 'Dépose ici les examens.';
+      content.appendChild(hint);
+    });
+    feedbackBox.className = 'feedback neutral';
+    feedbackStatus.textContent = 'En attente';
+    feedbackMain.innerHTML = 'Glisse les examens dans l’année, puis clique sur <strong>“Valider mon suivi”</strong>.';
+    feedbackDetails.innerHTML = '';
+  });
+
+  // --- Récupérer tous les jetons pour compter par examen ---
+  function countTokensByExam() {
+    const counts = {};
+    Object.keys(EXAMS).forEach(id => counts[id] = 0);
+
+    const tokens = calendarEl.querySelectorAll('.token');
+    tokens.forEach(token => {
+      const id = token.dataset.examId;
+      if (!id) return;
+      if (!(id in counts)) counts[id] = 0;
+      counts[id] += 1;
+    });
+
+    return counts;
+  }
+
+  // --- Analyse des fréquences par rapport aux recommandations ---
+  function analyseCounts(counts) {
+    const details = [];
+    let globalScore = 0;
+    let maxScore = 0;
+    let missingCritical = 0;
+
+    Object.values(EXAMS).forEach(exam => {
+      const n = counts[exam.id] || 0;
+      let status = 'ok';
+      let message = '';
+      let score = 0;
+      let examWeight = 2;
+
+      if (n === 0 && exam.minPerYear > 0) {
+        status = 'missing';
+        missingCritical++;
+        message = `${exam.label} : manquant cette année.`;
+        score = 0;
+      } else if (n < exam.minPerYear) {
+        status = 'low';
+        message = `${exam.label} : tu en as prévu ${n}, plutôt insuffisant (cible : ${exam.minPerYear} à ${exam.maxPerYear} / an).`;
+        score = 1;
+      } else if (n > exam.maxPerYear) {
+        status = 'high';
+        message = `${exam.label} : tu en as prévu ${n}, c’est plus que la fourchette habituelle (cible : ${exam.minPerYear} à ${exam.maxPerYear} / an). À discuter avec le soignant.`;
+        score = examWeight * 0.75;
+      } else {
+        status = 'good';
+        message = `${exam.label} : fréquence bien située (${n} / an) 👍`;
+        score = examWeight * 1;
+      }
+
+      maxScore += examWeight;
+      globalScore += score;
+
+      details.push({ exam, n, status, message });
+    });
+
+    const ratio = maxScore === 0 ? 0 : (globalScore / maxScore);
+    return { details, ratio, missingCritical };
+  }
+
+  // --- Mise à jour de la zone de feedback (halo + texte) ---
+  function updateFeedback(analysis) {
+    const { details, ratio, missingCritical } = analysis;
+
+    let statusClass = 'neutral';
+    let statusLabel = '';
+    let mainText = '';
+
+    if (ratio === 0) {
+      statusClass = 'bad';
+      statusLabel = 'Aucun suivi';
+      mainText = 'Aucun examen n’a été planifié. Recommence en ajoutant des examens dans l’année.';
+    } else if (ratio < 0.5 || missingCritical >= 2) {
+      statusClass = 'bad';
+      statusLabel = 'Suivi insuffisant';
+      mainText = 'Plusieurs examens importants manquent. Cela peut augmenter le risque de complications. Parlons ensemble des priorités.';
+    } else if (ratio < 0.8 || missingCritical === 1) {
+      statusClass = 'medium';
+      statusLabel = 'Peut mieux faire';
+      mainText = 'Une partie du suivi est bien planifiée, mais certains examens sont à renforcer ou à mieux répartir.';
+    } else {
+      statusClass = 'good';
+      statusLabel = 'Très bon suivi';
+      mainText = 'Ton année de suivi est globalement bien organisée. On peut affiner certains points si besoin.';
+    }
+
+    feedbackBox.className = 'feedback ' + statusClass;
+    feedbackStatus.textContent = statusLabel;
+    feedbackMain.textContent = mainText;
+
+    const list = document.createElement('ul');
+    details.forEach(item => {
+      const li = document.createElement('li');
+      li.textContent = item.message + ' ';
+      const tag = document.createElement('span');
+      tag.className = 'feedback-tag';
+
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+
+      let tagLabel = '';
+      if (item.status === 'good') {
+        tag.style.color = '#16a34a';
+        tagLabel = 'OK';
+      } else if (item.status === 'low' || item.status === 'missing') {
+        tag.style.color = '#dc2626';
+        tagLabel = 'À renforcer';
+      } else if (item.status === 'high') {
+        tag.style.color = '#ea580c';
+        tagLabel = 'À discuter';
+      } else {
+        tagLabel = 'À voir';
+      }
+
+      tag.appendChild(dot);
+      tag.appendChild(document.createTextNode(' ' + tagLabel));
+      li.appendChild(tag);
+
+      const info = document.createElement('div');
+      info.style.fontSize = '0.65rem';
+      info.style.color = '#6b7280';
+      info.textContent = item.exam.info;
+      li.appendChild(info);
+
+      list.appendChild(li);
+    });
+
+    feedbackDetails.innerHTML = '';
+    feedbackDetails.appendChild(list);
+  }
+</script>
+</body>
+</html>
